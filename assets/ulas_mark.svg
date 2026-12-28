@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>Ulaş Döner — alevli döner simgesi</title>
+  <defs>
+    <linearGradient id="fire" x2="0" y2="1">
+      <stop stop-color="#ffb02e"/><stop offset="1" stop-color="#ed3325"/>
+    </linearGradient>
+    <linearGradient id="meat" x2="1" y2="1">
+      <stop stop-color="#ffb332"/><stop offset="1" stop-color="#ef6525"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#fire)" d="M48 114C20 110 8 91 15 69c2 13 9 16 13 20-12-22-5-37 5-48-4 18-1 24 6 30-6-22 2-35 7-44-3 20 6 30 5 47-2 19-9 24-3 40Z"/>
+  <path fill="url(#fire)" d="M80 114c28-4 40-23 33-45-2 13-9 16-13 20 12-22 5-37-5-48 4 18 1 24-6 30 6-22-2-35-7-44 3 20-6 30-5 47 2 19 9 24 3 40Z"/>
+  <path d="M65 8 59 119" stroke="#ffe3b3" stroke-width="6" stroke-linecap="round"/>
+  <path d="m45 28 39-5-8 71-26 6Z" fill="#111b28" stroke="#ff9b22" stroke-width="3" stroke-linejoin="round"/>
+  <path fill="url(#meat)" d="m46 32 35-5-1 8-33 6Zm1 13 33-6-1 8-31 5Zm1 12 30-6-1 8-28 5Zm1 12 27-6-1 8-25 5Zm1 12 24-6-1 8-22 5Zm1 12 21-6-1 5-20 5Z"/>
+</svg>
