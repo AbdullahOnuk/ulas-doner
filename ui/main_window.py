@@ -55,14 +55,30 @@ class Main(QMainWindow):
             if x.widget():
                 x.widget().deleteLater()
         today = pc_today().toString("yyyy-MM-dd")
-        s, orders, _ = self.db.report(today, today)
+        self.stats_day = today
+        closed = self.db.day_closure(today) is not None
+        # Sadece aktif kasa sayaçları sıfırlanır. Satış raporu değişmez.
+        if closed:
+            s, orders = {"revenue": 0, "cash": 0, "card": 0}, 0
+        else:
+            s, orders, _ = self.db.report(today, today)
         tables = [t for a in self.db.areas() for t in self.db.tables(a["id"])]
         openm = sum(bool(t["order_id"]) for t in tables)
-        self.stats.addWidget(StatCard("BUGÜN CİRO", money(s["revenue"]), "#6ee7a0"))
+        title = "KASA • GÜN KAPALI" if closed else "BUGÜN CİRO"
+        self.stats.addWidget(StatCard(title, money(s["revenue"]), "#6ee7a0"))
         self.stats.addWidget(StatCard("NAKİT", money(s["cash"])))
         self.stats.addWidget(StatCard("KART", money(s["card"])))
         self.stats.addWidget(StatCard("AÇIK MASA", f"{openm} / {len(tables)}"))
         self.stats.addWidget(StatCard("ÖDENEN ADİSYON", str(orders)))
+        if closed:
+            self.footer_info.setText(
+                "GÜN KAPALI   •   Kasa sıfırlandı. Satışlar Gün Sonu ve Raporlar ekranında saklanıyor."
+            )
+        else:
+            self.footer_info.setText(
+                f"Toplam masa: {len(tables)}   •   Açık masa: {openm}   •   "
+                f"Bugünkü ciro: {money(s['revenue'])}   •   Otomatik yedek: 5 dakikada bir"
+            )
 
     def calc_cols(self, area_id):
         viewport_w = self.area_scrolls[area_id].viewport().width() or 1200
@@ -89,15 +105,6 @@ class Main(QMainWindow):
     def refresh(self):
         self.rebuild_tables()
         self.refresh_stats()
-        today = pc_today().toString("yyyy-MM-dd")
-        s, _, _ = self.db.report(today, today)
-        total_tables = sum(len(self.db.tables(a["id"])) for a in self.db.areas())
-        openm = sum(1 for a in self.db.areas() for t in self.db.tables(a["id"]) if t["order_id"])
-        self.footer_info.setText(
-            f"Toplam masa: {total_tables}   •   Açık masa: {openm}   •   Bugünkü ciro: {money(s['revenue'])}   •   Otomatik yedek: 5 dakikada bir"
-        )
-        if self.db.day_closure(self.db.now()[:10]):
-            self.footer_info.setText(self.footer_info.text() + "   •   GÜN KAPALI")
         self.update_clock()
 
     def resizeEvent(self, event):
@@ -106,6 +113,8 @@ class Main(QMainWindow):
 
     def update_clock(self):
         self.clock.setText(pc_now_text())
+        if self.stats_day != pc_today().toString("yyyy-MM-dd"):
+            self.refresh_stats()
 
     def table_click(self, t):
         if self.db.day_closure(self.db.now()[:10]):
