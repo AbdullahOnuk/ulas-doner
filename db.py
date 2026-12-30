@@ -70,6 +70,8 @@ class Database:
             change_amount REAL NOT NULL DEFAULT 0, paid_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS audit_logs(
             id INTEGER PRIMARY KEY, action TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS pending_day_ends(
+            business_date TEXT PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS day_closures(
             business_date TEXT PRIMARY KEY,
             closed_at TEXT NOT NULL,

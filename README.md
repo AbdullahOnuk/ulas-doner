@@ -66,7 +66,13 @@ $env:ULAS_DONER_DATA_DIR = Join-Path $PWD 'demo_verileri'
 
 Her yeni terminalde bu son iki komutu birlikte çalıştırın. Deneme kayıtları `demo_verileri` klasöründe kalır. Ortam değişkeni ayarlanmazsa Windows’ta varsayılan veri klasörü `%PROGRAMDATA%\UlasDoner` olur.
 
-> **Gün sonunu en son deneyin.** Açık adisyon varken gün kapatılamaz. Kapanıştan sonra aynı veri klasöründe ertesi takvim gününe kadar yeni sipariş açılamaz. Yeniden gün sonu istediğinizde kayıtlı rapor açılır.
+## 🌙 Gün sonu
+
+**Otomatik kapanış** — Uygulama açıksa bilgisayarın yerel saatiyle 00.00’da önceki günün raporu ve yedeği kaydedilir. Fiş sorulmaz. Program kapalıysa bekleyen kapanış bir sonraki açılışta, bilgisayar uykudaysa uyandığında tamamlanır. Raporları veri klasöründeki `day_end_reports` altında bulabilirsiniz.
+
+Açık hesaplar yeni güne taşınır. Örneğin 290 TL’lik bir hesabın 150 TL’si gece yarısından önce, 140 TL’si sonra ödenirse 290 TL’nin tamamı son ödeme gününün cirosuna bir kez eklenir.
+
+**Elle kapanış** — Önce açık adisyonları tamamlayın. Günü erken kapatırsanız yeni sipariş için 00.00’ı beklemeniz gerekir. Gece aynı gün ikinci kez kapatılmaz.
 
 ## 🛠️ Teknolojiler ve proje yapısı
 
