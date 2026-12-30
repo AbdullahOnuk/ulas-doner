@@ -224,7 +224,8 @@ class DayEnd(QDialog):
 
     def build(self):
         v = QVBoxLayout(self)
-        h = QLabel("GÜN SONU ÖZETİ")
+        closed = self.db.day_closure(self.db.now()[:10]) is not None
+        h = QLabel("GÜN KAPALI • KAYITLI RAPOR" if closed else "GÜN SONU ÖZETİ")
         cls(h, "title")
         v.addWidget(h)
 
@@ -276,7 +277,7 @@ class DayEnd(QDialog):
         self.result_label = QLabel()
         self.result_label.setWordWrap(True)
         v.addWidget(self.result_label)
-        take = QPushButton("GÜNÜ KAPAT / KAYITLI RAPORU AL")
+        take = QPushButton("KAYITLI RAPORU AL" if closed else "GÜNÜ KAPAT")
         cls(take, "success")
         take.clicked.connect(self.take_day_end)
         v.addWidget(take)
@@ -298,7 +299,8 @@ class DayEnd(QDialog):
                 QMessageBox.question(
                     self,
                     "Günü kapat",
-                    "Bugün için yeni sipariş alımı kapanacak. Devam edilsin mi?",
+                    "Kasa sayaçları sıfırlanacak ve satışlar raporda kalacak. "
+                    "Yeni sipariş ancak yarın alınabilir. Gün kapatılsın mı?",
                     QMessageBox.Yes | QMessageBox.No,
                     QMessageBox.No,
                 )
@@ -320,7 +322,8 @@ class DayEnd(QDialog):
         answer = QMessageBox.question(
             self,
             "Gün sonu alındı",
-            "Rapor ve yedek kaydedildi. Gün sonu fişi yazdırılsın mı?",
+            "Gün kapandı. Rapor ve yedek kaydedildi.\n"
+            "Gün sonu fişi yazdırılsın mı? Hayır seçerseniz gün kapalı kalır.",
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.No,
         )
@@ -331,3 +334,4 @@ class DayEnd(QDialog):
                 QMessageBox.warning(
                     self, "Yazdırma hatası", f"Gün sonu kaydı duruyor. Yazdırılamadı: {error}"
                 )
+        self.accept()
