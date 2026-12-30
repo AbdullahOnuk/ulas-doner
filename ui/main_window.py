@@ -5,6 +5,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QMainWindow, QHBoxLayout, QMessageBox
 from db import Database
 from backup_service import BackupService
+from day_end_service import close_previous_days
 from ui.utils import money, info, pc_today, pc_now_text
 from ui.widgets import StatCard, TableButton
 from ui.dialogs.order_dialog import OrderDialog
@@ -23,6 +24,10 @@ class Main(QMainWindow):
         super().__init__()
         self.db = Database()
         self.backups = BackupService(self.db.conn)
+        self.checked_day = None
+        self.retry_day_end = QTimer(self)
+        self.retry_day_end.setSingleShot(True)
+        self.retry_day_end.timeout.connect(self.check_day_end)
         self.setWindowTitle("Ulaş Döner — Adisyon Takip")
         self.resize(1540, 940)
         build_main_view(self)
@@ -32,11 +37,12 @@ class Main(QMainWindow):
         self.backup_timer.timeout.connect(self.maintenance_backup)
         self.backup_timer.start(self.BACKUP_INTERVAL_MIN * 60 * 1000)
         self.safe_startup_backup()
+        self.check_day_end()
 
         self.clock_timer = QTimer(self)
         self.clock_timer.timeout.connect(self.update_clock)
         self.clock_timer.start(1000)
-        self.update_clock()
+        self.clock.setText(pc_now_text())
 
     def clear_layout(self, layout):
         while layout.count():
@@ -105,7 +111,7 @@ class Main(QMainWindow):
     def refresh(self):
         self.rebuild_tables()
         self.refresh_stats()
-        self.update_clock()
+        self.clock.setText(pc_now_text())
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -113,8 +119,25 @@ class Main(QMainWindow):
 
     def update_clock(self):
         self.clock.setText(pc_now_text())
+        if self.checked_day != self.db.now()[:10]:
+            self.check_day_end()
         if self.stats_day != pc_today().toString("yyyy-MM-dd"):
             self.refresh_stats()
+
+    def check_day_end(self):
+        self.checked_day = self.db.now()[:10]
+        self.retry_day_end.stop()
+        try:
+            days = close_previous_days(self.db, self.backups)
+        except Exception as error:
+            self.statusBar().showMessage(f"Gün sonu tamamlanamadı. 1 dakika sonra tekrar denenecek. {error}")
+            self.retry_day_end.start(60_000)
+            return
+        if days:
+            self.statusBar().showMessage(
+                "Otomatik gün sonu kaydedildi: " + ", ".join(days)
+                + (f" • {self.backups.external_warning}" if self.backups.external_warning else "")
+            )
 
     def table_click(self, t):
         if self.db.day_closure(self.db.now()[:10]):
@@ -208,5 +231,6 @@ class Main(QMainWindow):
                 return
         self.backup_timer.stop()
         self.clock_timer.stop()
+        self.retry_day_end.stop()
         self.db.close()
         event.accept()
