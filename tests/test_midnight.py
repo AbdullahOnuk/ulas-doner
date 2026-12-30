@@ -22,7 +22,7 @@ with TemporaryDirectory() as folder:
     now = "2030-12-31T23:59:59"
     with patch.object(Database, "now", side_effect=lambda: now), patch(
         "ui.main_window.pc_today", side_effect=lambda: QDate.fromString(now[:10], "yyyy-MM-dd")
-    ), patch.object(QMessageBox, "question") as prompt:
+    ), patch("ui.main_window.print_html") as printer:
         w = Main()
         db = w.db
         product = db.products("YEMEK", True)[0]["id"]
@@ -39,7 +39,13 @@ with TemporaryDirectory() as folder:
 
         now = "2031-01-01T00:00:00"
         w.update_clock()
-        prompt.assert_not_called()
+        app.processEvents()
+        assert w.receipt_prompt.isVisible() and not w.receipt_prompt.isModal()
+        assert "31.12.2030" in w.receipt_prompt.text()
+        assert db.day_closure("2030-12-31") is not None
+        printer.assert_not_called()
+        w.receipt_prompt.button(QMessageBox.No).click()
+        printer.assert_not_called()
         closure = db.day_closure("2030-12-31")
         assert "31.12.2030" in closure["report_html"]
         report = Path(folder) / "day_end_reports" / "gun_sonu_2030-12-31.html"
@@ -51,6 +57,8 @@ with TemporaryDirectory() as folder:
             w.update_clock()
             w.check_day_end()
             backup.assert_not_called()
+            app.processEvents()
+            assert w.receipt_prompt is None
         try:
             save_day_end(db, w.backups, expected_day="2030-12-31")
             raise AssertionError("Eski pencere yeni günü kapatmamalı")
@@ -67,11 +75,18 @@ with TemporaryDirectory() as folder:
         assert db.day_closure("2031-01-01") is not None
         assert db.day_closure("2031-01-02") is None
         assert db.day_closure("2031-01-03") is None
+        app.processEvents()
+        w.receipt_prompt.button(QMessageBox.Yes).click()
+        printer.assert_called_once_with(w, db.day_closure("2031-01-01")["report_html"])
         now = "2031-01-04T00:00:00"
         with patch.object(w.backups, "day_end_backup", side_effect=OSError("disk dolu")):
             w.update_clock()
         assert w.retry_day_end.isActive()
+        assert w.receipt_prompt is None
         w.check_day_end()
+        app.processEvents()
+        w.receipt_prompt.close()
+        assert printer.call_count == 1
         assert not w.retry_day_end.isActive()
         assert db.conn.execute(
             "SELECT count(*) FROM audit_logs WHERE detail='2031-01-03'"
@@ -81,6 +96,8 @@ with TemporaryDirectory() as folder:
         with patch.object(w.backups, "day_end_backup") as backup:
             w.update_clock()
             backup.assert_not_called()
+            app.processEvents()
+            assert w.receipt_prompt is None
         assert db.create_order("GEL_AL")
         w.close()
 print("midnight rollover tests: OK")
