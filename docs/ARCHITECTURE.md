@@ -19,6 +19,15 @@ flowchart LR
 
 ## Gün kapanışı
 
+Uygulama açılışta ve yerel tarih değiştiğinde `pending_day_ends` tablosuna
+aktif günü ekler. Önceki günlere ait bekleyen kayıtları tarih sırasıyla işler.
+Programın hiç açılmadığı ve satış olmayan günlere boş rapor oluşturmaz.
+Otomatik kapanış açık hesapları değiştirmez. Satış, son ödeme tarihinde
+raporlanır. Rapor ve yedek yazılınca bekleyen kayıt kaldırılır. Hata olursa
+bir dakika sonra veya sonraki açılışta yeniden denenir.
+
+### Elle kapanış
+
 1. Kullanıcı kapatmayı onaylar.
 2. `BEGIN IMMEDIATE` işleminde mevcut kapanış ve açık adisyonlar kontrol edilir.
 3. Açık hesap varsa kapanış yapılmaz. Ürünsüz ve ödemesiz hesaplar ayrıca iptal edilir.
