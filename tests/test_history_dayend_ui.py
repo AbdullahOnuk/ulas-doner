@@ -16,6 +16,8 @@ with TemporaryDirectory() as folder:
     from PySide6.QtWidgets import QApplication, QMessageBox
     from PySide6.QtGui import QCloseEvent
     from ui.main_window import Main
+    from ui.utils import money
+    from PySide6.QtCore import QTimer
     from ui.dialogs.history_dialog import History, HistoryDetail
     from ui.dialogs.reports_dialog import DayEnd
     from paths import DATA_DIR, ROLLING_BACKUP_DIR
@@ -52,11 +54,33 @@ with TemporaryDirectory() as folder:
     assert db.day_closure(db.now()[:10]) is None
     db.remove_item(db.items(old)[0]["id"])
     db.cancel_empty_order(old)
+    def counter(index):
+        return window.stats.itemAt(index).widget().layout().itemAt(1).widget().text()
+
+    window.refresh()
+    assert counter(0) == money(total)
+    with patch.object(QMessageBox, "question", return_value=QMessageBox.No):
+        dayend.take_day_end()
+    assert db.day_closure(db.now()[:10]) is None
+    assert counter(0) == money(total)
+
+    def close_day():
+        dialog = app.activeModalWidget()
+        dialog.take_day_end()
+        if dialog.isVisible():
+            dialog.reject()
+
     with patch.object(
         QMessageBox, "question", side_effect=[QMessageBox.Yes, QMessageBox.No]
     ), patch("ui.dialogs.reports_dialog.print_html") as printer:
-        dayend.take_day_end()
+        QTimer.singleShot(0, close_day)
+        window.dayend()
         printer.assert_not_called()
+    day = db.now()[:10]
+    assert db.day_closure(day) is not None
+    assert "GÜN KAPALI" in window.footer_info.text()
+    assert [counter(i) for i in (0, 1, 2, 4)] == [money(0)] * 3 + ["0"]
+    assert db.report(day, day)[0]["revenue"] == total
     reports = list((DATA_DIR / "day_end_reports").glob("*.html"))
     assert len(reports) == 1
     assert "GÜN SONU" in reports[0].read_text(encoding="utf-8")
