@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QMainWindow, QHBoxLayout, QMessageBox
 from db import Database
 from backup_service import BackupService
 from day_end_service import close_previous_days
+from print_service import print_html
 from ui.utils import money, info, pc_today, pc_now_text
 from ui.widgets import StatCard, TableButton
 from ui.dialogs.order_dialog import OrderDialog
@@ -25,6 +26,11 @@ class Main(QMainWindow):
         self.db = Database()
         self.backups = BackupService(self.db.conn)
         self.checked_day = None
+        self.receipts = []
+        self.receipt_prompt = None
+        self.receipt_timer = QTimer(self)
+        self.receipt_timer.setSingleShot(True)
+        self.receipt_timer.timeout.connect(self.ask_for_receipt)
         self.retry_day_end = QTimer(self)
         self.retry_day_end.setSingleShot(True)
         self.retry_day_end.timeout.connect(self.check_day_end)
@@ -134,10 +140,42 @@ class Main(QMainWindow):
             self.retry_day_end.start(60_000)
             return
         if days:
+            self.receipts.extend(days)
+            self.receipt_timer.start(0)
             self.statusBar().showMessage(
                 "Otomatik gün sonu kaydedildi: " + ", ".join(days)
                 + (f" • {self.backups.external_warning}" if self.backups.external_warning else "")
             )
+
+    def ask_for_receipt(self):
+        if not self.receipts or self.receipt_prompt is not None:
+            return
+        day = self.receipts.pop(0)
+        html = self.db.day_closure(day)["report_html"]
+        date_text = ".".join(reversed(day.split("-")))
+        box = QMessageBox(self)
+        self.receipt_prompt = box
+        box.setWindowTitle("Otomatik gün sonu alındı")
+        box.setIcon(QMessageBox.Question)
+        box.setText(f"{date_text} gün sonu fişi yazdırılsın mı?")
+        box.setInformativeText("Gün kapandı. Rapor ve yedek kaydedildi. Hayır seçerseniz yalnızca yazdırma atlanır.")
+        box.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
+        box.setDefaultButton(QMessageBox.No)
+        box.setWindowModality(Qt.NonModal)
+
+        def finish(answer):
+            if answer == QMessageBox.Yes:
+                try:
+                    print_html(self, html)
+                except Exception as error:
+                    QMessageBox.warning(self, "Yazdırma hatası", f"Gün sonu kaydedildi. Yazdırılamadı: {error}")
+            self.receipt_prompt = None
+            box.deleteLater()
+            if self.receipts:
+                self.receipt_timer.start(0)
+
+        box.finished.connect(finish)
+        box.show()
 
     def table_click(self, t):
         if self.db.day_closure(self.db.now()[:10]):
@@ -232,5 +270,9 @@ class Main(QMainWindow):
         self.backup_timer.stop()
         self.clock_timer.stop()
         self.retry_day_end.stop()
+        self.receipt_timer.stop()
+        self.receipts.clear()
+        if self.receipt_prompt is not None:
+            self.receipt_prompt.reject()
         self.db.close()
         event.accept()
