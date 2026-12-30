@@ -224,7 +224,8 @@ class DayEnd(QDialog):
 
     def build(self):
         v = QVBoxLayout(self)
-        closed = self.db.day_closure(self.db.now()[:10]) is not None
+        self.business_day = self.db.now()[:10]
+        closed = self.db.day_closure(self.business_day) is not None
         h = QLabel("GÜN KAPALI • KAYITLI RAPOR" if closed else "GÜN SONU ÖZETİ")
         cls(h, "title")
         v.addWidget(h)
@@ -270,7 +271,8 @@ class DayEnd(QDialog):
         v.addWidget(table, 1)
 
         notice = QLabel(
-            "Özet, tamamen ödenen adisyonları içerir. Açık adisyon varken gün kapatılamaz. Kapatılan gün yeni sipariş alınmaz; ertesi takvim günü devam edilir."
+            "Elle kapatmak için açık hesapları tamamlayın. Saat 00.00’da gün otomatik kapanır. "
+            "Açık hesaplar korunur ve son ödemenin yapıldığı güne yazılır."
         )
         notice.setWordWrap(True)
         v.addWidget(notice)
@@ -314,7 +316,9 @@ class DayEnd(QDialog):
                 if parent is not None and hasattr(parent, "backups")
                 else BackupService(self.db.conn)
             )
-            report_path, backup_path, html = save_day_end(self.db, backups)
+            report_path, backup_path, html = save_day_end(
+                self.db, backups, expected_day=self.business_day
+            )
         except Exception as error:
             QMessageBox.warning(self, "Gün sonu alınamadı", str(error))
             return
